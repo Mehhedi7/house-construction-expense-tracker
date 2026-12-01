@@ -45,13 +45,13 @@ export default function DeleteConfirmModal({
         </div>
 
         <h3 className="text-lg font-bold text-center text-[#212121]">
-          Delete Expense?
+          খরচটি মুছে ফেলবেন?
         </h3>
 
         <p className="text-sm text-gray-500 text-center mt-2">
-          Are you sure you want to delete{' '}
-          <span className="font-semibold text-gray-800">{expense.name || expense.note || 'this expense'}</span>{' '}
-          (<strong className="text-gray-800">{formatTaka(expense.amount)}</strong>)? This action cannot be undone.
+          আপনি কি নিশ্চিতভাবে{' '}
+          <span className="font-semibold text-gray-800">{expense.name || expense.note || 'এই খরচটি'}</span>{' '}
+          (<strong className="text-gray-800">{formatTaka(expense.amount)}</strong>) মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।
         </p>
 
         <div className="flex items-center justify-center gap-3 mt-6">
@@ -61,7 +61,7 @@ export default function DeleteConfirmModal({
             disabled={deleting}
             className="flex-1 py-2.5 px-4 rounded-xl font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
           >
-            Cancel
+            বাতিল
           </button>
           <button
             type="button"
@@ -72,10 +72,10 @@ export default function DeleteConfirmModal({
             {deleting ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Deleting...</span>
+                <span>মুছে ফেলা হচ্ছে...</span>
               </>
             ) : (
-              <span>Delete</span>
+              <span>মুছে ফেলুন</span>
             )}
           </button>
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { PRESET_CATEGORIES } from '../lib/categories';
+import { PRESET_CATEGORIES, suggestCategoryFromName } from '../lib/categories';
 import { Expense } from '../lib/supabaseClient';
 
 interface AddExpenseModalProps {
@@ -34,6 +34,8 @@ export default function AddExpenseModal({
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(PRESET_CATEGORIES[0].name);
+  const [isCategoryManual, setIsCategoryManual] = useState(false);
+  const [isAutoSuggested, setIsAutoSuggested] = useState(false);
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -47,12 +49,16 @@ export default function AddExpenseModal({
         setName(initialData.name || initialData.note || '');
         setAmount(String(initialData.amount));
         setCategory(initialData.category || PRESET_CATEGORIES[0].name);
+        setIsCategoryManual(true);
+        setIsAutoSuggested(false);
         setDate(initialData.date ? initialData.date.split('T')[0] : new Date().toISOString().split('T')[0]);
         setNote(initialData.note || '');
       } else {
         setName('');
         setAmount('');
         setCategory(PRESET_CATEGORIES[0].name);
+        setIsCategoryManual(false);
+        setIsAutoSuggested(false);
         setDate(new Date().toISOString().split('T')[0]);
         setNote('');
       }
@@ -69,6 +75,22 @@ export default function AddExpenseModal({
 
   if (!isOpen) return null;
 
+  const handleNameChange = (val: string) => {
+    setName(val);
+    if (fieldErrors.name) {
+      setFieldErrors((prev) => ({ ...prev, name: undefined }));
+    }
+    if (!isCategoryManual) {
+      const suggested = suggestCategoryFromName(val);
+      if (suggested) {
+        setCategory(suggested);
+        setIsAutoSuggested(true);
+      } else {
+        setIsAutoSuggested(false);
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -78,19 +100,19 @@ export default function AddExpenseModal({
     const parsedAmount = parseFloat(amount);
 
     if (!trimmedName) {
-      errors.name = 'Name is required.';
+      errors.name = 'খরচের নাম লেখা আবশ্যক।';
     }
 
     if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
-      errors.amount = 'Please enter an amount greater than 0.';
+      errors.amount = '০ এর চেয়ে বেশি সঠিক পরিমাণ লিখুন।';
     }
 
     if (!category) {
-      errors.category = 'Please select a category.';
+      errors.category = 'একটি খাত নির্বাচন করুন।';
     }
 
     if (!date) {
-      errors.date = 'Please select a valid date.';
+      errors.date = 'সঠিক তারিখ নির্বাচন করুন।';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -111,7 +133,7 @@ export default function AddExpenseModal({
       });
       onClose();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to save expense. Please try again.');
+      setErrorMsg(err.message || 'খরচটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setSaving(false);
     }
@@ -133,17 +155,17 @@ export default function AddExpenseModal({
         <div className="flex items-center justify-between pb-4 border-b border-gray-100">
           <div>
             <h2 className="text-xl font-bold text-[#212121]">
-              {initialData ? 'Edit Expense' : 'Add Expense'}
+              {initialData ? 'খরচ সম্পাদনা করুন' : 'নতুন খরচ যোগ করুন'}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              {initialData ? 'Update your expense details' : 'Record a new construction cost'}
+              {initialData ? 'খরচের তথ্য পরিবর্তন করুন' : 'নির্মাণ কাজের নতুন খরচ লিখুন'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center transition cursor-pointer"
-            aria-label="Close modal"
+            aria-label="বন্ধ করুন"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
@@ -163,21 +185,16 @@ export default function AddExpenseModal({
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           {/* 1. Name Field */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Name <span className="text-red-500">*</span>
+            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+              খরচের নাম <span className="text-red-500">*</span>
             </label>
             <input
               ref={nameInputRef}
               autoFocus
               type="text"
-              placeholder="e.g. Khamba, Motor, Cement bags"
+              placeholder="যেমন: খাম্বা, মোটর, সিমেন্ট"
               value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (fieldErrors.name) {
-                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                }
-              }}
+              onChange={(e) => handleNameChange(e.target.value)}
               className={`w-full px-4 py-3 text-base font-medium rounded-xl border text-[#212121] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition ${
                 fieldErrors.name ? 'border-red-400 bg-red-50/30' : 'border-gray-200'
               }`}
@@ -189,8 +206,8 @@ export default function AddExpenseModal({
 
           {/* 2. Amount Field */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Amount (৳ Taka) <span className="text-red-500">*</span>
+            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+              পরিমাণ (৳ টাকা) <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-xl font-bold text-[#166534]">
@@ -220,14 +237,23 @@ export default function AddExpenseModal({
 
           {/* 3. Category Dropdown */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Category <span className="text-red-500">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-gray-700">
+                খাত (ক্যাটাগরি) <span className="text-red-500">*</span>
+              </label>
+              {isAutoSuggested && (
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-[#166534] border border-emerald-100">
+                  স্বয়ংক্রিয়ভাবে নির্বাচিত
+                </span>
+              )}
+            </div>
             <div className="relative">
               <select
                 value={category}
                 onChange={(e) => {
                   setCategory(e.target.value);
+                  setIsCategoryManual(true);
+                  setIsAutoSuggested(false);
                   if (fieldErrors.category) {
                     setFieldErrors((prev) => ({ ...prev, category: undefined }));
                   }
@@ -238,7 +264,7 @@ export default function AddExpenseModal({
               >
                 {PRESET_CATEGORIES.map((cat) => (
                   <option key={cat.name} value={cat.name}>
-                    {cat.name}
+                    {cat.labelBn}
                   </option>
                 ))}
               </select>
@@ -255,8 +281,8 @@ export default function AddExpenseModal({
 
           {/* 4. Date Field */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Date <span className="text-red-500">*</span>
+            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+              তারিখ <span className="text-red-500">*</span>
             </label>
             <input
               type="date"
@@ -278,12 +304,12 @@ export default function AddExpenseModal({
 
           {/* 5. Optional Note Field */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-              Note (Optional)
+            <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+              নোট (ঐচ্ছিক)
             </label>
             <textarea
               rows={2}
-              placeholder="Extra details (optional)"
+              placeholder="অতিরিক্ত বিবরণ (ঐচ্ছিক)"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-gray-200 text-[#212121] text-base placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition"
@@ -298,7 +324,7 @@ export default function AddExpenseModal({
               disabled={saving}
               className="px-5 py-3 rounded-xl font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 active:scale-98 transition cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
             <button
               type="submit"
@@ -308,10 +334,10 @@ export default function AddExpenseModal({
               {saving ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Saving...</span>
+                  <span>সংরক্ষণ হচ্ছে...</span>
                 </>
               ) : (
-                <span>Save</span>
+                <span>সংরক্ষণ করুন</span>
               )}
             </button>
           </div>

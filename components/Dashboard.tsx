@@ -9,6 +9,7 @@ import DeleteConfirmModal from './DeleteConfirmModal';
 
 interface CategoryGroup {
   name: string;
+  labelBn: string;
   icon: string;
   badgeBg: string;
   badgeText: string;
@@ -159,6 +160,7 @@ export default function Dashboard() {
       });
       groups.push({
         name: catName,
+        labelBn: meta.labelBn,
         icon: meta.icon,
         badgeBg: meta.badgeBg,
         badgeText: meta.badgeText,
@@ -273,7 +275,7 @@ export default function Dashboard() {
       .eq('user_id', user.id);
 
     if (error) {
-      alert(`Could not delete expense: ${error.message}`);
+      alert(`খরচটি মুছে ফেলা যায়নি: ${error.message}`);
       return;
     }
 
@@ -286,7 +288,7 @@ export default function Dashboard() {
       <div className="min-h-screen bg-[#f8f9fa] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="w-9 h-9 border-3 border-emerald-200 border-t-[#166534] rounded-full animate-spin" />
-          <span className="text-sm text-gray-500 font-medium">Loading session...</span>
+          <span className="text-sm text-gray-500 font-medium">সেশন যাচাই হচ্ছে...</span>
         </div>
       </div>
     );
@@ -303,7 +305,7 @@ export default function Dashboard() {
             </span>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-[#212121] leading-tight">
-                Construction Tracker
+                বাড়ি নির্মাণের হিসাব
               </h1>
               {user?.email && (
                 <p className="text-xs text-gray-400 truncate max-w-[180px] sm:max-w-xs">
@@ -318,7 +320,7 @@ export default function Dashboard() {
             type="button"
             onClick={handleLogout}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-gray-600 hover:text-red-600 hover:bg-red-50 border border-gray-200 hover:border-red-100 transition cursor-pointer"
-            title="Log out"
+            title="লগআউট"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -328,7 +330,7 @@ export default function Dashboard() {
                 d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
               />
             </svg>
-            <span>Logout</span>
+            <span>লগআউট</span>
           </button>
         </div>
       </header>
@@ -352,10 +354,10 @@ export default function Dashboard() {
         <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-soft border border-gray-100 mb-6 transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
-              Total Spent
+              মোট খরচ
             </span>
             <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-[#166534] border border-emerald-100">
-              BDT (৳)
+              টাকা (৳)
             </span>
           </div>
 
@@ -365,10 +367,10 @@ export default function Dashboard() {
 
           <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-xs sm:text-sm text-gray-500">
             <span>
-              {categoryGroups.length} {categoryGroups.length === 1 ? 'Category' : 'Categories'}
+              {categoryGroups.length} টি খাত
             </span>
             <span>
-              {expenses.length} {expenses.length === 1 ? 'Expense Entry' : 'Total Entries'}
+              মোট {expenses.length} টি খরচ
             </span>
           </div>
         </section>
@@ -376,12 +378,12 @@ export default function Dashboard() {
         {/* Expenses List Grouped by Category */}
         <section className="space-y-4">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-base font-bold text-gray-800 uppercase tracking-wide text-xs">
-              Expenses by Category
+            <h2 className="font-bold text-gray-800 text-xs sm:text-sm">
+              খাত অনুযায়ী খরচ
             </h2>
             {expenses.length > 0 && (
               <span className="text-xs text-gray-400">
-                Tap category to expand / collapse
+                দেখতে বা লুকাতে খাতে ট্যাপ করুন
               </span>
             )}
           </div>
@@ -390,7 +392,7 @@ export default function Dashboard() {
           {loadingExpenses && expenses.length === 0 && (
             <div className="bg-white rounded-2xl p-8 shadow-soft border border-gray-100 flex flex-col items-center justify-center gap-2">
               <div className="w-7 h-7 border-3 border-emerald-200 border-t-[#166534] rounded-full animate-spin" />
-              <p className="text-xs text-gray-400">Loading your construction expenses...</p>
+              <p className="text-xs text-gray-400">আপনার খরচের হিসাব লোড হচ্ছে...</p>
             </div>
           )}
 
@@ -401,10 +403,10 @@ export default function Dashboard() {
                 🧱
               </div>
               <h3 className="text-lg font-bold text-gray-800">
-                No expenses yet
+                এখনো কোনো খরচ নেই
               </h3>
               <p className="text-sm text-gray-500 max-w-sm mx-auto mt-1 mb-6">
-                No expenses yet. Tap + to add your first one.
+                এখনো কোনো খরচ যোগ করা হয়নি। প্রথম খরচ যোগ করতে + বাটনে ট্যাপ করুন।
               </p>
               <button
                 type="button"
@@ -417,7 +419,7 @@ export default function Dashboard() {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
                 </svg>
-                <span>Add First Expense</span>
+                <span>প্রথম খরচ যোগ করুন</span>
               </button>
             </div>
           )}
@@ -441,8 +443,8 @@ export default function Dashboard() {
                     <span className="text-sm opacity-75 shrink-0" aria-hidden="true">
                       {group.icon}
                     </span>
-                    <span className="text-xs sm:text-[13px] font-semibold uppercase tracking-wider text-gray-500 truncate">
-                      {group.name}
+                    <span className="text-xs sm:text-[13px] font-semibold text-gray-500 truncate">
+                      {group.labelBn}
                     </span>
                     <span className="text-xs font-normal text-gray-400 shrink-0">
                       ({group.items.length})
@@ -509,8 +511,8 @@ export default function Dashboard() {
                                   setIsAddModalOpen(true);
                                 }}
                                 className="w-10 h-10 rounded-xl text-gray-400 hover:text-[#166534] hover:bg-emerald-50 flex items-center justify-center transition cursor-pointer"
-                                title="Edit expense"
-                                aria-label="Edit expense"
+                                title="খরচ সম্পাদনা করুন"
+                                aria-label="খরচ সম্পাদনা করুন"
                               >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path
@@ -531,8 +533,8 @@ export default function Dashboard() {
                                   setIsDeleteModalOpen(true);
                                 }}
                                 className="w-10 h-10 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition cursor-pointer"
-                                title="Delete expense"
-                                aria-label="Delete expense"
+                                title="খরচ মুছে ফেলুন"
+                                aria-label="খরচ মুছে ফেলুন"
                               >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path
@@ -564,8 +566,8 @@ export default function Dashboard() {
           setIsAddModalOpen(true);
         }}
         className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 z-40 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#166534] hover:bg-[#14532d] text-white shadow-lg hover:shadow-xl active:scale-95 transition-all duration-200 flex items-center justify-center focus:outline-none focus:ring-4 focus:ring-emerald-200 cursor-pointer"
-        aria-label="Add expense"
-        title="Add new expense"
+        aria-label="নতুন খরচ যোগ করুন"
+        title="নতুন খরচ যোগ করুন"
       >
         <span className="text-3xl font-light leading-none select-none">+</span>
       </button>
