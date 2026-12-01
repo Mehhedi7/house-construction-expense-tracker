@@ -127,6 +127,19 @@ export default function Dashboard() {
   const categoryGroups = useMemo(() => {
     const map = new Map<string, Expense[]>();
 
+    const getDateMs = (d?: string) => {
+      if (!d) return 0;
+      const dateOnly = d.split('T')[0];
+      const ms = new Date(`${dateOnly}T00:00:00`).getTime();
+      return isNaN(ms) ? 0 : ms;
+    };
+
+    const getCreatedMs = (c?: string) => {
+      if (!c) return 0;
+      const ms = new Date(c).getTime();
+      return isNaN(ms) ? 0 : ms;
+    };
+
     expenses.forEach((item) => {
       const cat = item.category || 'Miscellaneous';
       if (!map.has(cat)) {
@@ -139,7 +152,11 @@ export default function Dashboard() {
     map.forEach((items, catName) => {
       const meta = getCategoryMeta(catName);
       const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      items.sort((a, b) => {
+        const dateDiff = getDateMs(b.date) - getDateMs(a.date);
+        if (dateDiff !== 0) return dateDiff;
+        return getCreatedMs(b.created_at) - getCreatedMs(a.created_at);
+      });
       groups.push({
         name: catName,
         icon: meta.icon,
@@ -150,14 +167,21 @@ export default function Dashboard() {
       });
     });
 
-    // Sort categories by highest total spent first
-    groups.sort((a, b) => b.total - a.total);
+    // Sort category groups by their most recent entry date, newest first
+    groups.sort((a, b) => {
+      const dateDiff = getDateMs(b.items[0]?.date) - getDateMs(a.items[0]?.date);
+      if (dateDiff !== 0) return dateDiff;
+      const createdDiff = getCreatedMs(b.items[0]?.created_at) - getCreatedMs(a.items[0]?.created_at);
+      if (createdDiff !== 0) return createdDiff;
+      return b.total - a.total;
+    });
     return groups;
   }, [expenses]);
 
   // Save (Create or Update) Expense handler
   const handleSaveExpense = async (data: {
     id?: string;
+    name: string;
     amount: number;
     category: string;
     date: string;
@@ -170,6 +194,7 @@ export default function Dashboard() {
       const { data: updated, error } = await supabase
         .from('expenses')
         .update({
+          name: data.name,
           amount: data.amount,
           category: data.category,
           date: data.date,
@@ -188,6 +213,7 @@ export default function Dashboard() {
           item.id === data.id
             ? {
                 ...item,
+                name: data.name,
                 amount: data.amount,
                 category: data.category,
                 date: data.date,
@@ -203,6 +229,7 @@ export default function Dashboard() {
         .from('expenses')
         .insert({
           user_id: user.id,
+          name: data.name,
           amount: data.amount,
           category: data.category,
           date: data.date,
@@ -216,6 +243,7 @@ export default function Dashboard() {
       const newExpense: Expense = inserted || {
         id: crypto.randomUUID?.() || String(Date.now()),
         user_id: user.id,
+        name: data.name,
         amount: data.amount,
         category: data.category,
         date: data.date,
@@ -396,136 +424,130 @@ export default function Dashboard() {
 
           {/* Grouped Category Rows Accordion */}
           {categoryGroups.map((group) => {
-            const isExpanded = expandedCategories[group.name] ?? false;
+            const isExpanded = expandedCategories[group.name] ?? true;
 
             return (
               <div
                 key={group.name}
                 className="bg-white rounded-2xl shadow-soft border border-gray-100 overflow-hidden transition-all duration-200"
               >
-                {/* Category Header Row (Clickable) */}
+                {/* Category Header Row (Secondary section label) */}
                 <button
                   type="button"
                   onClick={() => toggleCategory(group.name)}
-                  className="w-full p-4 sm:p-5 flex items-center justify-between text-left hover:bg-gray-50/70 transition cursor-pointer"
+                  className="w-full px-4 py-2.5 sm:px-5 bg-gray-50/80 hover:bg-gray-100/80 flex items-center justify-between text-left transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0 ${group.badgeBg}`}
-                    >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm opacity-75 shrink-0" aria-hidden="true">
                       {group.icon}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-gray-900 text-sm sm:text-base truncate">
-                          {group.name}
-                        </span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 shrink-0">
-                          {group.items.length}
-                        </span>
-                      </div>
-                      <span className="text-xs text-gray-400">
-                        {group.items.length === 1 ? '1 entry' : `${group.items.length} entries`}
-                      </span>
-                    </div>
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-semibold uppercase tracking-wider text-gray-500 truncate">
+                      {group.name}
+                    </span>
+                    <span className="text-xs font-normal text-gray-400 shrink-0">
+                      ({group.items.length})
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0 ml-2">
-                    <div className="text-right">
-                      <span className="text-sm sm:text-base font-extrabold text-[#166534]">
-                        {formatTaka(group.total)}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <span className="text-xs sm:text-sm font-normal text-gray-500 tabular-nums">
+                      {formatTaka(group.total)}
+                    </span>
                     <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-gray-400 transition-transform duration-200 ${
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-gray-400 transition-transform duration-200 ${
                         isExpanded ? 'rotate-180' : 'rotate-0'
                       }`}
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
                       </svg>
                     </div>
                   </div>
                 </button>
 
-                {/* Expanded Individual Entries */}
+                {/* Expanded Individual Entries (Primary focus) */}
                 {isExpanded && (
-                  <div className="border-t border-gray-100 divide-y divide-gray-50 bg-gray-50/30">
-                    {group.items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-white transition"
-                      >
-                        {/* Entry info: Date and Note */}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
-                            <span>📅 {formatDateDisplay(item.date)}</span>
-                          </div>
-                          {item.note ? (
-                            <p className="text-sm text-gray-800 mt-0.5 line-clamp-2">
-                              {item.note}
+                  <div className="border-t border-gray-100 divide-y divide-gray-100 bg-white">
+                    {group.items.map((item) => {
+                      const displayName = item.name || item.note || 'Untitled';
+                      const showNote =
+                        item.note && item.note.trim() !== '' && item.note.trim() !== displayName.trim();
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-2.5 sm:gap-4 hover:bg-gray-50/70 transition"
+                        >
+                          {/* Left: Primary Name, Date, and Optional Note */}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[16px] sm:text-[17px] font-semibold text-[#212121] leading-snug break-words">
+                              {displayName}
                             </p>
-                          ) : (
-                            <p className="text-xs text-gray-400 italic mt-0.5">
-                              No note provided
+                            <p className="text-xs sm:text-[13px] text-gray-500 mt-0.5">
+                              {formatDateDisplay(item.date)}
                             </p>
-                          )}
-                        </div>
+                            {showNote && (
+                              <p className="text-xs text-gray-400 mt-1 line-clamp-2 break-words">
+                                {item.note}
+                              </p>
+                            )}
+                          </div>
 
-                        {/* Amount & Actions */}
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-sm sm:text-base font-bold text-gray-900">
-                            {formatTaka(item.amount)}
-                          </span>
+                          {/* Right: Large Bold Amount & Muted Actions */}
+                          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                            <span className="text-[18px] sm:text-[20px] font-bold text-[#212121] tabular-nums whitespace-nowrap">
+                              {formatTaka(item.amount)}
+                            </span>
 
-                          <div className="flex items-center gap-1">
-                            {/* Edit Button */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingExpense(item);
-                                setIsAddModalOpen(true);
-                              }}
-                              className="w-8 h-8 rounded-lg text-gray-400 hover:text-[#166534] hover:bg-emerald-50 flex items-center justify-center transition cursor-pointer"
-                              title="Edit expense"
-                              aria-label="Edit expense"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                                />
-                              </svg>
-                            </button>
+                            <div className="flex items-center -mr-1.5">
+                              {/* Edit Button (large mobile tap area) */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingExpense(item);
+                                  setIsAddModalOpen(true);
+                                }}
+                                className="w-10 h-10 rounded-xl text-gray-400 hover:text-[#166534] hover:bg-emerald-50 flex items-center justify-center transition cursor-pointer"
+                                title="Edit expense"
+                                aria-label="Edit expense"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                                  />
+                                </svg>
+                              </button>
 
-                            {/* Delete Button */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeletingExpense(item);
-                                setIsDeleteModalOpen(true);
-                              }}
-                              className="w-8 h-8 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition cursor-pointer"
-                              title="Delete expense"
-                              aria-label="Delete expense"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                />
-                              </svg>
-                            </button>
+                              {/* Delete Button (large mobile tap area) */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeletingExpense(item);
+                                  setIsDeleteModalOpen(true);
+                                }}
+                                className="w-10 h-10 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition cursor-pointer"
+                                title="Delete expense"
+                                aria-label="Delete expense"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                  />
+                                </svg>
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

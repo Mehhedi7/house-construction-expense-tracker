@@ -9,6 +9,7 @@ interface AddExpenseModalProps {
   onClose: () => void;
   onSave: (expenseData: {
     id?: string;
+    name: string;
     amount: number;
     category: string;
     date: string;
@@ -17,38 +18,50 @@ interface AddExpenseModalProps {
   initialData?: Expense | null;
 }
 
+interface FieldErrors {
+  name?: string;
+  amount?: string;
+  category?: string;
+  date?: string;
+}
+
 export default function AddExpenseModal({
   isOpen,
   onClose,
   onSave,
   initialData,
 }: AddExpenseModalProps) {
+  const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(PRESET_CATEGORIES[0].name);
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const amountInputRef = useRef<HTMLInputElement>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       if (initialData) {
+        setName(initialData.name || initialData.note || '');
         setAmount(String(initialData.amount));
         setCategory(initialData.category || PRESET_CATEGORIES[0].name);
         setDate(initialData.date ? initialData.date.split('T')[0] : new Date().toISOString().split('T')[0]);
         setNote(initialData.note || '');
       } else {
+        setName('');
         setAmount('');
         setCategory(PRESET_CATEGORIES[0].name);
         setDate(new Date().toISOString().split('T')[0]);
         setNote('');
       }
       setErrorMsg('');
+      setFieldErrors({});
 
-      // Auto-focus amount input on desktop/modal open
+      // Auto-focus Name input on modal open
       const timer = setTimeout(() => {
-        amountInputRef.current?.focus();
+        nameInputRef.current?.focus();
       }, 80);
       return () => clearTimeout(timer);
     }
@@ -60,26 +73,37 @@ export default function AddExpenseModal({
     e.preventDefault();
     setErrorMsg('');
 
+    const errors: FieldErrors = {};
+    const trimmedName = name.trim();
     const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setErrorMsg('Please enter a valid amount greater than 0.');
-      return;
+
+    if (!trimmedName) {
+      errors.name = 'Name is required.';
+    }
+
+    if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
+      errors.amount = 'Please enter an amount greater than 0.';
     }
 
     if (!category) {
-      setErrorMsg('Please select a category.');
-      return;
+      errors.category = 'Please select a category.';
     }
 
     if (!date) {
-      setErrorMsg('Please select a valid date.');
+      errors.date = 'Please select a valid date.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
 
+    setFieldErrors({});
     setSaving(true);
     try {
       await onSave({
         id: initialData?.id,
+        name: trimmedName,
         amount: parsedAmount,
         category,
         date,
@@ -136,8 +160,34 @@ export default function AddExpenseModal({
         )}
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {/* Amount Field */}
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+          {/* 1. Name Field */}
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+              Name <span className="text-red-500">*</span>
+            </label>
+            <input
+              ref={nameInputRef}
+              autoFocus
+              type="text"
+              placeholder="e.g. Khamba, Motor, Cement bags"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (fieldErrors.name) {
+                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                }
+              }}
+              className={`w-full px-4 py-3 text-base font-medium rounded-xl border text-[#212121] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition ${
+                fieldErrors.name ? 'border-red-400 bg-red-50/30' : 'border-gray-200'
+              }`}
+            />
+            {fieldErrors.name && (
+              <p className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.name}</p>
+            )}
+          </div>
+
+          {/* 2. Amount Field */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Amount (৳ Taka) <span className="text-red-500">*</span>
@@ -147,21 +197,28 @@ export default function AddExpenseModal({
                 ৳
               </div>
               <input
-                ref={amountInputRef}
-                autoFocus
                 type="number"
                 step="any"
                 min="0.01"
                 placeholder="0.00"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                className="w-full pl-10 pr-4 py-3 text-lg font-semibold rounded-xl border border-gray-200 text-[#212121] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition"
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  if (fieldErrors.amount) {
+                    setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+                  }
+                }}
+                className={`w-full pl-10 pr-4 py-3 text-lg font-semibold rounded-xl border text-[#212121] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition ${
+                  fieldErrors.amount ? 'border-red-400 bg-red-50/30' : 'border-gray-200'
+                }`}
               />
             </div>
+            {fieldErrors.amount && (
+              <p className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.amount}</p>
+            )}
           </div>
 
-          {/* Category Dropdown */}
+          {/* 3. Category Dropdown */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Category <span className="text-red-500">*</span>
@@ -169,9 +226,15 @@ export default function AddExpenseModal({
             <div className="relative">
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-[#212121] text-base focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition appearance-none cursor-pointer"
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  if (fieldErrors.category) {
+                    setFieldErrors((prev) => ({ ...prev, category: undefined }));
+                  }
+                }}
+                className={`w-full px-4 py-3 rounded-xl border bg-white text-[#212121] text-base focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition appearance-none cursor-pointer ${
+                  fieldErrors.category ? 'border-red-400 bg-red-50/30' : 'border-gray-200'
+                }`}
               >
                 {PRESET_CATEGORIES.map((cat) => (
                   <option key={cat.name} value={cat.name}>
@@ -185,9 +248,12 @@ export default function AddExpenseModal({
                 </svg>
               </div>
             </div>
+            {fieldErrors.category && (
+              <p className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.category}</p>
+            )}
           </div>
 
-          {/* Date Field */}
+          {/* 4. Date Field */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Date <span className="text-red-500">*</span>
@@ -195,20 +261,29 @@ export default function AddExpenseModal({
             <input
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-[#212121] text-base focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition"
+              onChange={(e) => {
+                setDate(e.target.value);
+                if (fieldErrors.date) {
+                  setFieldErrors((prev) => ({ ...prev, date: undefined }));
+                }
+              }}
+              className={`w-full px-4 py-3 rounded-xl border text-[#212121] text-base focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition ${
+                fieldErrors.date ? 'border-red-400 bg-red-50/30' : 'border-gray-200'
+              }`}
             />
+            {fieldErrors.date && (
+              <p className="text-xs font-medium text-red-600 mt-1.5">{fieldErrors.date}</p>
+            )}
           </div>
 
-          {/* Optional Note Field */}
+          {/* 5. Optional Note Field */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Note (Optional)
             </label>
             <textarea
               rows={2}
-              placeholder="e.g., 500 bags of cement, truck transport fee, vendor name..."
+              placeholder="Extra details (optional)"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-gray-200 text-[#212121] text-base placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534] focus:border-transparent transition"

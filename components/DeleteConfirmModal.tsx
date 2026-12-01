@@ -49,9 +49,9 @@ export default function DeleteConfirmModal({
         </h3>
 
         <p className="text-sm text-gray-500 text-center mt-2">
-          Are you sure you want to delete this expense of{' '}
-          <strong className="text-gray-800">{formatTaka(expense.amount)}</strong> for{' '}
-          <span className="font-medium text-gray-800">{expense.category}</span>? This action cannot be undone.
+          Are you sure you want to delete{' '}
+          <span className="font-semibold text-gray-800">{expense.name || expense.note || 'this expense'}</span>{' '}
+          (<strong className="text-gray-800">{formatTaka(expense.amount)}</strong>)? This action cannot be undone.
         </p>
 
         <div className="flex items-center justify-center gap-3 mt-6">

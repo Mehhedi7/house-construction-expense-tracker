@@ -22,6 +22,7 @@ alter table public.categories alter column user_id drop not null;
 create table if not exists public.expenses (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  name text not null,
   amount numeric not null check (amount > 0),
   category text not null default 'Miscellaneous',
   date date not null default current_date,
@@ -35,6 +36,13 @@ begin
   -- Ensure user_id column exists
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'expenses' and column_name = 'user_id') then
     alter table public.expenses add column user_id uuid references auth.users(id) on delete cascade default auth.uid();
+  end if;
+
+  -- Ensure name column exists and backfill from note
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'expenses' and column_name = 'name') then
+    alter table public.expenses add column name text;
+    update public.expenses set name = coalesce(nullif(trim(note), ''), 'Untitled') where name is null or trim(name) = '';
+    alter table public.expenses alter column name set not null;
   end if;
 
   -- Ensure amount column exists
